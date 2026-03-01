@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama-data:/root/.ollama
+    networks:
+      - document-analyst-network
+    restart: unless-stopped
+
+  n8n:
+    image: n8nio/n8n
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    environment:
+      - NODES_EXCLUDE=[]
+      - N8N_RESTRICT_FILE_ACCESS_TO=/files
+
+    volumes:
+      - ${BASE_PATH}/incoming_docs:/files/incoming_docs
+      - ${BASE_PATH}/output_docs:/files/output_docs
+      - ${BASE_PATH}/data:/files/data
+      - n8n-data:/home/node/.n8n
+
+    networks:
+      - document-analyst-network
+    restart: unless-stopped
+
+  metadata-api:
+    build: ./api
+    container_name: metadata-api
+    ports:
+      - "5000:5000"
+    networks:
+      - document-analyst-network
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15
+    container_name: postgres
+    environment:
+      POSTGRES_DB: documents
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - document-analyst-network
+    restart: unless-stopped
+
+volumes:
+  ollama-data:
+  n8n-data:
+  postgres-data:
+
+networks:
+  document-analyst-network:
+    name: document-analyst-network
+    driver: bridge
